@@ -4,7 +4,7 @@
 
 Summary:	Inspect and manipulate PDF files
 Name:		qpdf
-Version:	12.3.2
+Version:	12.4.2
 Release:	1
 Group:		Office
 License:	Artistic
@@ -47,6 +47,28 @@ Devel package for %{name}
 
 %build
 %ninja_build -C build
+
+%pgo
+qpdf=
+for cand in ./build/qpdf/qpdf ./build/bin/qpdf; do
+	if [ -x "$cand" ]; then
+		qpdf=$cand
+		break
+	fi
+done
+if [ -z "$qpdf" ]; then
+	qpdf=$(find build -type f -name qpdf -perm -111 2>/dev/null | head -1)
+fi
+if [ -z "$qpdf" ]; then
+	echo "PGO: instrumented qpdf not found" >&2
+	find . -type f -name qpdf || true
+	exit 1
+fi
+train=$(mktemp -d)
+trap 'rm -rf "$train"' EXIT
+python -c 'p=chr(37); open("'"$train"'/mini.pdf","w").write(p+"PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Count 1/Kids[3 0 R]>>endobj\n3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 200 200]>>endobj\ntrailer<</Size 4/Root 1 0 R>>\n"+p+p+"EOF\n")'
+"$qpdf" --qdf "$train/mini.pdf" "$train/out.pdf" || [ $? -eq 3 ]
+"$qpdf" --json "$train/out.pdf" > "$train/out.json"
 
 %install
 %ninja_install -C build
