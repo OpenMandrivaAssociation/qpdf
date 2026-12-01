@@ -49,26 +49,53 @@ Devel package for %{name}
 %ninja_build -C build
 
 %pgo
-qpdf=
-for cand in ./build/qpdf/qpdf ./build/bin/qpdf; do
-	if [ -x "$cand" ]; then
-		qpdf=$cand
-		break
-	fi
-done
-if [ -z "$qpdf" ]; then
-	qpdf=$(find build -type f -name qpdf -perm -111 2>/dev/null | head -1)
-fi
-if [ -z "$qpdf" ]; then
+qpdf=build/qpdf/qpdf
+if [ ! -x "$qpdf" ]; then
 	echo "PGO: instrumented qpdf not found" >&2
-	find . -type f -name qpdf || true
+	find build -type f -name qpdf || true
 	exit 1
 fi
+export LD_LIBRARY_PATH="$PWD/build/libqpdf${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 train=$(mktemp -d)
 trap 'rm -rf "$train"' EXIT
-python -c 'p=chr(37); open("'"$train"'/mini.pdf","w").write(p+"PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Count 1/Kids[3 0 R]>>endobj\n3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 200 200]>>endobj\ntrailer<</Size 4/Root 1 0 R>>\n"+p+p+"EOF\n")'
-"$qpdf" --qdf "$train/mini.pdf" "$train/out.pdf" || [ $? -eq 3 ]
-"$qpdf" --json "$train/out.pdf" > "$train/out.json"
+cat > "$train/mini.pdf" << 'ENDPDF'
+%%PDF-1.4
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Count 1 /Kids [3 0 R] >>
+endobj
+3 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 200]
+   /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>
+endobj
+4 0 obj
+<< /Length 37 >>
+stream
+BT /F1 18 Tf 40 100 Td (Hello) Tj ET
+endstream
+endobj
+5 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+xref
+0 6
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000115 00000 n 
+0000000244 00000 n 
+0000000330 00000 n 
+trailer
+<< /Size 6 /Root 1 0 R >>
+startxref
+400
+%%%%EOF
+ENDPDF
+"$qpdf" --check "$train/mini.pdf"
+"$qpdf" --qdf "$train/mini.pdf" "$train/out.qdf"
+"$qpdf" --check "$train/out.qdf"
 
 %install
 %ninja_install -C build
