@@ -43,6 +43,8 @@ Devel package for %{name}
 
 %prep
 %autosetup -p1
+
+%conf
 %cmake -G Ninja
 
 %build
