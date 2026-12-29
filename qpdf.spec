@@ -4,7 +4,7 @@
 
 Summary:	Inspect and manipulate PDF files
 Name:		qpdf
-Version:	12.4.3
+Version:	12.4.4
 Release:	1
 Group:		Office
 License:	Artistic
